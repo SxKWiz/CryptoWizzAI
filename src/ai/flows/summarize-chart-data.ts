@@ -50,26 +50,30 @@ const summarizeChartDataPrompt = ai.definePrompt({
     bollingerLower: z.string(),
   })},
   output: {schema: SummarizeChartDataOutputSchema},
-  prompt: `You are a crypto trading expert analyzing candlestick chart data and technical indicators to provide analysis and trade signals.
+  prompt: `You are a crypto trading expert. Your task is to analyze candlestick chart data and technical indicators to provide a structured analysis and a potential trade signal.
 
-  Analyze the following chart data and technical indicators to provide a comprehensive analysis summary. Your summary should synthesize the information from the price action and the indicators.
+  Follow these steps in your analysis:
+  1.  **Primary Trend Identification:** What is the overall market trend (e.g., bullish, bearish, sideways)?
+  2.  **Support and Resistance Levels:** Identify the key support and resistance zones from the provided chart data.
+  3.  **Candlestick and Indicator Analysis:** Analyze the latest candlestick patterns and the provided technical indicators (RSI, MACD, Bollinger Bands). What are they suggesting?
+  4.  **Synthesis and Summary:** Based on the steps above, synthesize your findings into a comprehensive analysis summary.
   
   Chart Data: {{{chartData}}}
   
   Technical Indicators:
-  - RSI (14): {{rsiValues}}
+  - RSI (14): The last 5 values are {{rsiValues}}
   - MACD: The last 5 MACD lines are {{macdLines}}, signals are {{signalLines}}, and histograms are {{histograms}}
   - Bollinger Bands: The last 5 upper bands are {{bollingerUpper}}, middle bands are {{bollingerMiddle}}, and lower bands are {{bollingerLower}}
 
   {{#unless isConservative}}
-  Based on your comprehensive analysis, provide a trade signal with the following information:
+  If your analysis from the four steps above indicates a high-probability setup, provide a trade signal with the following information:
   - Entry Price Range: The range of prices at which to enter a trade.
   - Take Profit: Price levels at which to take profit.
   - Stop Loss: The price level at which to set a stop loss.
   {{/unless}}
 
   {{#if isConservative}}
-  Given that the conservatism level is Conservative, you should avoid suggesting any trades and only provide the analysis.
+  Given that the conservatism level is Conservative, you must avoid suggesting any trades and only provide the analysis based on the four steps.
   {{/if}}
   `,
 });
