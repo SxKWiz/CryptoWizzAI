@@ -56,7 +56,8 @@ Follow these steps in your analysis:
 1.  **Primary Trend Identification:** What is the overall market trend (e.g., bullish, bearish, sideways)?
 2.  **Support and Resistance Levels:** Identify the key support and resistance zones from the provided chart data.
 3.  **Candlestick and Indicator Analysis:** Analyze the latest candlestick patterns and the provided technical indicators (RSI, MACD, Bollinger Bands). What are they suggesting?
-4.  **Synthesis and Summary:** Based on the steps above, synthesize your findings into a comprehensive analysis summary.
+4.  **Risk Identification (Risk-First Mandate):** Before any other conclusion, identify potential risks. What are the bearish signals? What could make this trade fail? Is the RSI overbought or oversold? Is there a bearish/bullish divergence?
+5.  **Synthesis and Summary:** Based on the steps above, synthesize your findings into a comprehensive analysis summary, starting with the identified risks.
 
 Here is an example of a high-quality analysis. Use this as a guide for your own response:
 ---
