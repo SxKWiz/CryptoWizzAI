@@ -9,19 +9,32 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useApp } from '@/context/app-context';
 import { summarizeChartData, SummarizeChartDataOutput } from '@/ai/flows/summarize-chart-data';
 import { multiAgentAnalysisForConsensus, MultiAgentAnalysisForConsensusOutput } from '@/ai/flows/multi-agent-analysis-for-consensus';
-import CryptoChart, { CryptoChartRef } from '@/components/crypto-chart';
+import CryptoChart, { CryptoChartRef, Timeframe } from '@/components/crypto-chart';
 import { useToast } from '@/hooks/use-toast';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
 
 type AnalysisMode = 'single' | 'multi';
 
 // Combined type for analysis results
 type AnalysisResult = (SummarizeChartDataOutput & { consensusAnalysis?: never, consensusTradeSignal?: never }) | (MultiAgentAnalysisForConsensusOutput & { analysisSummary?: never, tradeSignal?: never });
 
+const tradingPairs = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT'];
+const timeframes: {value: Timeframe, label: string}[] = [
+  { value: '15m', label: '15 Minutes' },
+  { value: '1h', label: '1 Hour' },
+  { value: '4h', label: '4 Hours' },
+  { value: '1d', label: '1 Day' },
+  { value: '1w', label: '1 Week' },
+];
+
 export default function Home() {
   const chartRef = useRef<CryptoChartRef>(null);
   const { conservatism, addToHistory } = useApp();
   const { toast } = useToast();
 
+  const [selectedPair, setSelectedPair] = useState('BTCUSDT');
+  const [selectedTimeframe, setSelectedTimeframe] = useState<Timeframe>('1d');
   const [mode, setMode] = useState<AnalysisMode>('single');
   const [isLoading, setIsLoading] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
@@ -113,11 +126,11 @@ export default function Home() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>BTC/USD Chart</CardTitle>
-          <CardDescription>Candlestick chart for Bitcoin. Use the controls below to run AI analysis.</CardDescription>
+          <CardTitle>{selectedPair} Chart</CardTitle>
+          <CardDescription>Candlestick chart for {selectedPair}. Use the controls below to run AI analysis.</CardDescription>
         </CardHeader>
         <CardContent>
-          <CryptoChart ref={chartRef} />
+          <CryptoChart ref={chartRef} symbol={selectedPair} timeframe={selectedTimeframe} key={`${selectedPair}-${selectedTimeframe}`} />
         </CardContent>
       </Card>
 
@@ -125,20 +138,42 @@ export default function Home() {
         <Card className="md:col-span-1">
           <CardHeader>
             <CardTitle>Analysis Control</CardTitle>
-            <CardDescription>Select analysis mode and run the AI.</CardDescription>
+            <CardDescription>Select pair, timeframe, mode, and run the AI.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="space-y-2">
+                <Label htmlFor="trading-pair">Trading Pair</Label>
+                <Select value={selectedPair} onValueChange={setSelectedPair}>
+                  <SelectTrigger id="trading-pair">
+                    <SelectValue placeholder="Select pair" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {tradingPairs.map(pair => (
+                      <SelectItem key={pair} value={pair}>{pair}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="timeframe">Timeframe</Label>
+                <Select value={selectedTimeframe} onValueChange={(v) => setSelectedTimeframe(v as Timeframe)}>
+                  <SelectTrigger id="timeframe">
+                    <SelectValue placeholder="Select timeframe" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {timeframes.map(tf => (
+                        <SelectItem key={tf.value} value={tf.value}>{tf.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+            </div>
             <Tabs value={mode} onValueChange={(v) => setMode(v as AnalysisMode)}>
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="single"><Bot className="mr-2 h-4 w-4" />Single-Agent</TabsTrigger>
                 <TabsTrigger value="multi"><BrainCircuit className="mr-2 h-4 w-4" />Multi-Agent</TabsTrigger>
               </TabsList>
             </Tabs>
-            <p className="text-sm text-muted-foreground">
-              {mode === 'single'
-                ? 'A single AI agent will analyze the chart.'
-                : 'Four AI agents will collaborate for a consensus-based analysis.'}
-            </p>
+            
             <Button onClick={handleAnalysis} disabled={isLoading} className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
               {isLoading ? (
                 <>

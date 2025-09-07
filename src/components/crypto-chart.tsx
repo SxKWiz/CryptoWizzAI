@@ -3,9 +3,11 @@
 import { createChart, ColorType, IChartApi, ISeriesApi, CandlestickData, Time } from 'lightweight-charts';
 import React, { useEffect, useRef, forwardRef, useImperativeHandle, useState } from 'react';
 
-const fetchChartData = async (): Promise<CandlestickData<Time>[]> => {
+export type Timeframe = '15m' | '1h' | '4h' | '1d' | '1w';
+
+const fetchChartData = async (symbol: string, interval: Timeframe): Promise<CandlestickData<Time>[]> => {
   try {
-    const response = await fetch('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=120');
+    const response = await fetch(`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=120`);
     if (!response.ok) {
       throw new Error(`Failed to fetch data from Binance API: ${response.statusText}`);
     }
@@ -32,7 +34,12 @@ export interface CryptoChartRef {
   getChartData: () => CandlestickData<Time>[];
 }
 
-const CryptoChart = forwardRef<CryptoChartRef, {}>((props, ref) => {
+interface CryptoChartProps {
+    symbol: string;
+    timeframe: Timeframe;
+}
+
+const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ symbol, timeframe }, ref) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candlestickSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
@@ -46,45 +53,58 @@ const CryptoChart = forwardRef<CryptoChartRef, {}>((props, ref) => {
   useEffect(() => {
     const loadData = async () => {
       setIsLoading(true);
-      const data = await fetchChartData();
+      const data = await fetchChartData(symbol, timeframe);
       setChartData(data);
       setIsLoading(false);
     };
     loadData();
-  }, []);
+  }, [symbol, timeframe]);
 
   useEffect(() => {
-    if (!chartContainerRef.current || chartData.length === 0) return;
+    if (!chartContainerRef.current || chartData.length === 0) {
+        // If chart exists, clear it before returning
+        if (chartRef.current) {
+            chartRef.current.remove();
+            chartRef.current = null;
+        }
+        return;
+    };
 
-    chartRef.current = createChart(chartContainerRef.current, {
-      width: chartContainerRef.current.clientWidth,
-      height: 400,
-      layout: {
-        background: { type: ColorType.Solid, color: '#212121' },
-        textColor: 'rgba(255, 255, 255, 0.9)',
-      },
-      grid: {
-        vertLines: { color: 'rgba(255, 255, 255, 0.1)' },
-        horzLines: { color: 'rgba(255, 255, 255, 0.1)' },
-      },
-      timeScale: {
-        borderColor: 'rgba(255, 255, 255, 0.2)',
-      },
-      rightPriceScale: {
-        borderColor: 'rgba(255, 255, 255, 0.2)',
-      },
-    });
+    // If chart instance exists, just update data. Otherwise, create it.
+    if(chartRef.current && candlestickSeriesRef.current) {
+        candlestickSeriesRef.current.setData(chartData);
+    } else {
+        chartRef.current = createChart(chartContainerRef.current, {
+            width: chartContainerRef.current.clientWidth,
+            height: 400,
+            layout: {
+                background: { type: ColorType.Solid, color: '#212121' },
+                textColor: 'rgba(255, 255, 255, 0.9)',
+            },
+            grid: {
+                vertLines: { color: 'rgba(255, 255, 255, 0.1)' },
+                horzLines: { color: 'rgba(255, 255, 255, 0.1)' },
+            },
+            timeScale: {
+                borderColor: 'rgba(255, 255, 255, 0.2)',
+            },
+            rightPriceScale: {
+                borderColor: 'rgba(255, 255, 255, 0.2)',
+            },
+        });
 
-    candlestickSeriesRef.current = chartRef.current.addCandlestickSeries({
-      upColor: '#26a69a',
-      downColor: '#ef5350',
-      borderDownColor: '#ef5350',
-      borderUpColor: '#26a69a',
-      wickDownColor: '#ef5350',
-      wickUpColor: '#26a69a',
-    });
+        candlestickSeriesRef.current = chartRef.current.addCandlestickSeries({
+            upColor: '#26a69a',
+            downColor: '#ef5350',
+            borderDownColor: '#ef5350',
+            borderUpColor: '#26a69a',
+            wickDownColor: '#ef5350',
+            wickUpColor: '#26a69a',
+        });
 
-    candlestickSeriesRef.current.setData(chartData);
+        candlestickSeriesRef.current.setData(chartData);
+    }
+    
     chartRef.current.timeScale().fitContent();
 
     const handleResize = () => {
@@ -99,6 +119,7 @@ const CryptoChart = forwardRef<CryptoChartRef, {}>((props, ref) => {
       window.removeEventListener('resize', handleResize);
       if (chartRef.current) {
         chartRef.current.remove();
+        chartRef.current = null;
       }
     };
   }, [chartData]);
@@ -106,7 +127,7 @@ const CryptoChart = forwardRef<CryptoChartRef, {}>((props, ref) => {
   if (isLoading) {
     return (
       <div className="w-full h-[400px] rounded-md bg-[#212121] flex items-center justify-center">
-        <p className="text-white">Loading Chart Data...</p>
+        <p className="text-white">Loading Chart Data for {symbol}...</p>
       </div>
     );
   }
@@ -114,7 +135,7 @@ const CryptoChart = forwardRef<CryptoChartRef, {}>((props, ref) => {
   if (chartData.length === 0 && !isLoading) {
     return (
        <div className="w-full h-[400px] rounded-md bg-[#212121] flex items-center justify-center">
-        <p className="text-white">Could not load chart data. Please try again later.</p>
+        <p className="text-white">Could not load chart data for {symbol}. Please try again later.</p>
       </div>
     )
   }
