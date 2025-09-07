@@ -41,31 +41,67 @@ export async function multiAgentAnalysisForConsensus(input: MultiAgentAnalysisFo
   return multiAgentAnalysisForConsensusFlow(input);
 }
 
-const agentAnalysisTool = ai.defineTool({
-  name: 'agentAnalysis',
-  description: 'Analyze the provided chart data and technical indicators to generate an analysis summary and trade signal. Do not be creative and be very strict with the analysis.',
-  inputSchema: z.object({
-    chartData: z.string().describe('Chart data represented as a stringified array of candlestick data points.'),
-    conservatismLevel: z.enum(['Conservative', 'Moderate', 'Aggressive']).describe('The level of conservatism to apply to the analysis. Conservative agents avoid suggesting any trades.'),
-    rsiValues: z.string(),
-    macdLines: z.string(),
-    signalLines: z.string(),
-    histograms: z.string(),
-    bollingerUpper: z.string(),
-    bollingerMiddle: z.string(),
-    bollingerLower: z.string(),
-  }),
-  outputSchema: AgentAnalysisSchema,
-}, async (input) => {
-  const { output } = await agentAnalysisPrompt(input);
-  return output!;
+const ChartPatternSchema = z.object({
+    name: z.string().describe('e.g., "Bullish Flag", "Head and Shoulders", "Double Bottom"'),
+    confidence: z.number().min(0).max(1).describe('The confidence level of the pattern identification from 0 to 1.'),
+    description: z.string().describe('A brief description of the pattern and its location on the chart.'),
 });
+
+const recognizeChartPatternsTool = ai.defineTool({
+    name: 'recognizeChartPatterns',
+    description: 'Analyzes candlestick data to identify classic technical analysis chart patterns.',
+    inputSchema: z.object({
+        chartData: z.string().describe('Chart data represented as a stringified array of candlestick data points.'),
+        rsiValues: z.string(),
+        macdLines: z.string(),
+        signalLines: z.string(),
+        histograms: z.string(),
+        bollingerUpper: z.string(),
+        bollingerMiddle: z.string(),
+        bollingerLower: z.string(),
+    }),
+    outputSchema: z.object({
+        patterns: z.array(ChartPatternSchema).describe('An array of identified chart patterns.'),
+    }),
+}, async (input) => {
+    const { output } = await recognizeChartPatternsPrompt(input);
+    return output!;
+});
+
+
+const recognizeChartPatternsPrompt = ai.definePrompt({
+    name: 'recognizeChartPatternsPrompt',
+    input: { schema: z.any() },
+    output: { schema: z.object({ patterns: z.array(ChartPatternSchema) }) },
+    prompt: `You are an expert technical analyst. Your sole job is to identify classic chart patterns from the provided candlestick data and technical indicators.
+
+    Analyze the data and identify any of the following patterns:
+    - Flags and Pennants (Bullish/Bearish)
+    - Head and Shoulders (Standard/Inverse)
+    - Double/Triple Tops and Bottoms
+    - Wedges (Rising/Falling)
+    - Triangles (Ascending/Descending/Symmetrical)
+    - Channels (Ascending/Descending)
+    - Cup and Handle
+
+    For each pattern you identify, provide its name, a confidence score from 0 (uncertain) to 1 (very confident), and a brief description. If you do not identify any significant patterns, return an empty array.
+
+    Chart Data: {{{chartData}}}
+
+    Technical Indicators:
+    - RSI (14): The last 5 values are {{rsiValues}}
+    - MACD: The last 5 MACD lines are {{macdLines}}, signals are {{signalLines}}, and histograms are {{histograms}}
+    - Bollinger Bands: The last 5 upper bands are {{bollingerUpper}}, middle bands are {{bollingerMiddle}}, and lower bands are {{bollingerLower}}
+    `,
+});
+
 
 const agentAnalysisPrompt = ai.definePrompt({
   name: 'agentAnalysisPrompt',
   input: { schema: z.object({
     chartData: z.string().describe('Chart data represented as a stringified array of candlestick data points.'),
     conservatismLevel: z.enum(['Conservative', 'Moderate', 'Aggressive']).describe('The level of conservatism to apply to the analysis. Conservative agents avoid suggesting any trades.'),
+    recognizedPatterns: z.array(ChartPatternSchema).describe('An array of pre-identified chart patterns.'),
     rsiValues: z.string(),
     macdLines: z.string(),
     signalLines: z.string(),
@@ -80,7 +116,7 @@ const agentAnalysisPrompt = ai.definePrompt({
 Follow these steps in your analysis:
 1.  **Primary Trend Identification:** What is the overall market trend (e.g., bullish, bearish, sideways)?
 2.  **Support and Resistance Levels:** Identify key support and resistance zones.
-3.  **Candlestick and Indicator Analysis:** Analyze the latest candlestick patterns and the provided technical indicators.
+3.  **Pattern and Indicator Analysis:** Analyze the provided chart patterns and technical indicators. How do the identified patterns (if any) influence the potential price action? What are the indicators suggesting?
 4.  **Risk Identification (Risk-First Mandate):** Before any other conclusion, identify potential risks. What are the bearish signals? What could make this trade fail? Is the RSI overbought or oversold? Is there a bearish/bullish divergence?
 5.  **Synthesis and Summary:** Based on the steps above, synthesize your findings into a concise analysis summary, starting with the risks.
 
@@ -97,6 +133,15 @@ Trade Signal:
 Now, perform your own analysis on the data provided below.
 
 Chart Data: {{{chartData}}}
+
+Recognized Patterns:
+{{#if recognizedPatterns.length}}
+    {{#each recognizedPatterns}}
+    - {{this.name}} (Confidence: {{this.confidence}}): {{this.description}}
+    {{/each}}
+{{else}}
+    - No significant patterns were automatically identified.
+{{/if}}
 
 Technical Indicators:
 - RSI (14): The last 5 values are {{rsiValues}}
@@ -214,11 +259,19 @@ const multiAgentAnalysisForConsensusFlow = ai.defineFlow({
     bollingerLower: indicatorData.bollingerBands.lower.slice(-5).join(', '),
   };
 
-  // Round 1: All agents provide their initial analysis
+  // Recognize patterns first
+  const patternRecognitionResult = await recognizeChartPatternsTool({
+      chartData: input.chartData,
+      ...formattedIndicators,
+  });
+  const recognizedPatterns = patternRecognitionResult.patterns;
+
+  // Round 1: All agents provide their initial analysis, now with pattern context
   const agentAnalysisPromises = Array.from({ length: input.agentCount }, () =>
-    agentAnalysisTool({
+    agentAnalysisPrompt({
       chartData: input.chartData,
       conservatismLevel: input.conservatismLevel,
+      recognizedPatterns,
       ...formattedIndicators,
     })
   );
