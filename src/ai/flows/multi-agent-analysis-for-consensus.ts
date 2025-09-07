@@ -77,26 +77,38 @@ const agentAnalysisPrompt = ai.definePrompt({
   output: { schema: AgentAnalysisSchema },
   prompt: `You are an AI trading agent. Your task is to provide a structured analysis and a potential trade signal by following a strict, step-by-step process. Be objective and do not be creative.
 
-  Follow these steps in your analysis:
-  1.  **Primary Trend Identification:** What is the overall market trend (e.g., bullish, bearish, sideways)?
-  2.  **Support and Resistance Levels:** Identify key support and resistance zones.
-  3.  **Candlestick and Indicator Analysis:** Analyze the latest candlestick patterns and the provided technical indicators.
-  4.  **Synthesis and Summary:** Based on the steps above, synthesize your findings into a concise analysis summary.
+Follow these steps in your analysis:
+1.  **Primary Trend Identification:** What is the overall market trend (e.g., bullish, bearish, sideways)?
+2.  **Support and Resistance Levels:** Identify key support and resistance zones.
+3.  **Candlestick and Indicator Analysis:** Analyze the latest candlestick patterns and the provided technical indicators.
+4.  **Synthesis and Summary:** Based on the steps above, synthesize your findings into a concise analysis summary.
 
-  Chart Data: {{{chartData}}}
+Here is an example of a high-quality analysis. Use this as a guide for your own response:
+---
+EXAMPLE:
+Analysis Summary: "The daily chart shows a clear bullish trend, however, the price is currently consolidating and forming a bull flag pattern after a strong upward move. The key support level is at $50,000, which aligns with the previous breakout point. Resistance is found at the recent high of $53,000. The RSI is at 60, indicating healthy bullish momentum without being overbought. The MACD histogram is ticking down, suggesting the consolidation phase, but the MACD line remains above the signal line. A breakout above the flag's upper trendline would confirm a continuation of the uptrend."
+Trade Signal:
+- Entry Price Range: "$51,500 - $52,000 (Enter on a confirmed breakout above the bull flag)"
+- Take Profit: ["$55,000 (Primary Target)", "$58,000 (Secondary Target)"]
+- Stop Loss: "$49,500 (Below the recent swing low and support level)"
+---
 
-  Technical Indicators:
-  - RSI (14): The last 5 values are {{rsiValues}}
-  - MACD: The last 5 MACD lines are {{macdLines}}, signals are {{signalLines}}, and histograms are {{histograms}}
-  - Bollinger Bands: The last 5 upper bands are {{bollingerUpper}}, middle bands are {{bollingerMiddle}}, and lower bands are {{bollingerLower}}
+Now, perform your own analysis on the data provided below.
 
-  Conservatism Level: {{{conservatismLevel}}}
+Chart Data: {{{chartData}}}
 
-  Your analysis summary must integrate findings from your step-by-step analysis.
-  If the conservatism level is 'Conservative', you must be extremely confident to generate a trade signal. Otherwise, do not generate one.
-  If your analysis identifies a high-probability trade, provide a signal with Entry Price Range, Take Profit Levels, and a Stop Loss Level. If not, explain why.
+Technical Indicators:
+- RSI (14): The last 5 values are {{rsiValues}}
+- MACD: The last 5 MACD lines are {{macdLines}}, signals are {{signalLines}}, and histograms are {{histograms}}
+- Bollinger Bands: The last 5 upper bands are {{bollingerUpper}}, middle bands are {{bollingerMiddle}}, and lower bands are {{bollingerLower}}
 
-  Ensure the output is valid and follows the defined schema.
+Conservatism Level: {{{conservatismLevel}}}
+
+Your analysis summary must integrate findings from your step-by-step analysis.
+If the conservatism level is 'Conservative', you must be extremely confident to generate a trade signal. Otherwise, do not generate one.
+If your analysis identifies a high-probability trade, provide a signal with Entry Price Range, Take Profit Levels, and a Stop Loss Level. If not, explain why.
+
+Ensure the output is valid and follows the defined schema.
 `,
 });
 

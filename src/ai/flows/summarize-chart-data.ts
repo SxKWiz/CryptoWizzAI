@@ -52,29 +52,41 @@ const summarizeChartDataPrompt = ai.definePrompt({
   output: {schema: SummarizeChartDataOutputSchema},
   prompt: `You are a crypto trading expert. Your task is to analyze candlestick chart data and technical indicators to provide a structured analysis and a potential trade signal.
 
-  Follow these steps in your analysis:
-  1.  **Primary Trend Identification:** What is the overall market trend (e.g., bullish, bearish, sideways)?
-  2.  **Support and Resistance Levels:** Identify the key support and resistance zones from the provided chart data.
-  3.  **Candlestick and Indicator Analysis:** Analyze the latest candlestick patterns and the provided technical indicators (RSI, MACD, Bollinger Bands). What are they suggesting?
-  4.  **Synthesis and Summary:** Based on the steps above, synthesize your findings into a comprehensive analysis summary.
-  
-  Chart Data: {{{chartData}}}
-  
-  Technical Indicators:
-  - RSI (14): The last 5 values are {{rsiValues}}
-  - MACD: The last 5 MACD lines are {{macdLines}}, signals are {{signalLines}}, and histograms are {{histograms}}
-  - Bollinger Bands: The last 5 upper bands are {{bollingerUpper}}, middle bands are {{bollingerMiddle}}, and lower bands are {{bollingerLower}}
+Follow these steps in your analysis:
+1.  **Primary Trend Identification:** What is the overall market trend (e.g., bullish, bearish, sideways)?
+2.  **Support and Resistance Levels:** Identify the key support and resistance zones from the provided chart data.
+3.  **Candlestick and Indicator Analysis:** Analyze the latest candlestick patterns and the provided technical indicators (RSI, MACD, Bollinger Bands). What are they suggesting?
+4.  **Synthesis and Summary:** Based on the steps above, synthesize your findings into a comprehensive analysis summary.
 
-  {{#unless isConservative}}
-  If your analysis from the four steps above indicates a high-probability setup, provide a trade signal with the following information:
-  - Entry Price Range: The range of prices at which to enter a trade.
-  - Take Profit: Price levels at which to take profit.
-  - Stop Loss: The price level at which to set a stop loss.
-  {{/unless}}
+Here is an example of a high-quality analysis. Use this as a guide for your own response:
+---
+EXAMPLE:
+Analysis Summary: "The daily chart shows a clear bullish trend, however, the price is currently consolidating and forming a bull flag pattern after a strong upward move. The key support level is at $50,000, which aligns with the previous breakout point. Resistance is found at the recent high of $53,000. The RSI is at 60, indicating healthy bullish momentum without being overbought. The MACD histogram is ticking down, suggesting the consolidation phase, but the MACD line remains above the signal line. A breakout above the flag's upper trendline would confirm a continuation of the uptrend."
+Trade Signal:
+- Entry Price Range: "$51,500 - $52,000 (Enter on a confirmed breakout above the bull flag)"
+- Take Profit: ["$55,000 (Primary Target)", "$58,000 (Secondary Target)"]
+- Stop Loss: "$49,500 (Below the recent swing low and support level)"
+---
 
-  {{#if isConservative}}
-  Given that the conservatism level is Conservative, you must avoid suggesting any trades and only provide the analysis based on the four steps.
-  {{/if}}
+Now, perform your own analysis on the data provided below.
+
+Chart Data: {{{chartData}}}
+
+Technical Indicators:
+- RSI (14): The last 5 values are {{rsiValues}}
+- MACD: The last 5 MACD lines are {{macdLines}}, signals are {{signalLines}}, and histograms are {{histograms}}
+- Bollinger Bands: The last 5 upper bands are {{bollingerUpper}}, middle bands are {{bollingerMiddle}}, and lower bands are {{bollingerLower}}
+
+{{#unless isConservative}}
+If your analysis from the four steps above indicates a high-probability setup, provide a trade signal with the following information:
+- Entry Price Range: The range of prices at which to enter a trade.
+- Take Profit: Price levels at which to take profit.
+- Stop Loss: The price level at which to set a stop loss.
+{{/unless}}
+
+{{#if isConservative}}
+Given that the conservatism level is Conservative, you must avoid suggesting any trades and only provide the analysis based on the four steps.
+{{/if}}
   `,
 });
 
