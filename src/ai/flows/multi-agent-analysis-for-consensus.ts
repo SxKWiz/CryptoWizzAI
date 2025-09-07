@@ -8,6 +8,7 @@
  */
 
 import {ai} from '@/ai/genkit';
+import { calculateIndicators, IndicatorData } from '@/services/technical-analysis';
 import {z} from 'genkit';
 
 const MultiAgentAnalysisForConsensusInputSchema = z.object({
@@ -42,9 +43,10 @@ export async function multiAgentAnalysisForConsensus(input: MultiAgentAnalysisFo
 
 const agentAnalysisTool = ai.defineTool({
   name: 'agentAnalysis',
-  description: 'Analyze the provided chart data and generate an analysis summary and trade signal. Do not be creative and be very strict with the analysis.',
+  description: 'Analyze the provided chart data and technical indicators to generate an analysis summary and trade signal. Do not be creative and be very strict with the analysis.',
   inputSchema: z.object({
     chartData: z.string().describe('Chart data represented as a stringified array of candlestick data points.'),
+    indicatorData: z.custom<IndicatorData>().describe('Calculated technical indicators.'),
     conservatismLevel: z.enum(['Conservative', 'Moderate', 'Aggressive']).describe('The level of conservatism to apply to the analysis. Conservative agents avoid suggesting any trades.'),
   }),
   outputSchema: AgentAnalysisSchema,
@@ -57,17 +59,23 @@ const agentAnalysisPrompt = ai.definePrompt({
   name: 'agentAnalysisPrompt',
   input: { schema: z.object({
     chartData: z.string().describe('Chart data represented as a stringified array of candlestick data points.'),
+    indicatorData: z.custom<IndicatorData>().describe('Calculated technical indicators.'),
     conservatismLevel: z.enum(['Conservative', 'Moderate', 'Aggressive']).describe('The level of conservatism to apply to the analysis. Conservative agents avoid suggesting any trades.'),
   }) },
   output: { schema: AgentAnalysisSchema },
-  prompt: `You are an AI trading agent specializing in cryptocurrency analysis. You are provided with candlestick chart data, and your task is to analyze the data and provide a summary of your analysis and a trade signal, if appropriate.
+  prompt: `You are an AI trading agent specializing in cryptocurrency analysis. You are provided with candlestick chart data and technical indicators. Your task is to analyze all available data and provide a summary of your analysis and a trade signal, if appropriate.
 
   Chart Data: {{{chartData}}}
+
+  Technical Indicators:
+  - RSI (14): The last 5 values are {{indicatorData.rsi.slice(-5).join(', ')}}
+  - MACD: The last 5 MACD lines are {{indicatorData.macd.macd.slice(-5).join(', ')}}, signals are {{indicatorData.macd.signal.slice(-5).join(', ')}}, and histograms are {{indicatorData.macd.histogram.slice(-5).join(', ')}}
+  - Bollinger Bands: The last 5 upper bands are {{indicatorData.bollingerBands.upper.slice(-5).join(', ')}}, middle bands are {{indicatorData.bollingerBands.middle.slice(-5).join(', ')}}, and lower bands are {{indicatorData.bollingerBands.lower.slice(-5).join(', ')}}
 
   Consider the conservatism level when generating the trade signal. If the conservatism level is Conservative, you should only generate a trade signal if you are extremely confident in the analysis. Otherwise, do not generate a trade signal.
   Conservatism Level: {{{conservatismLevel}}}
 
-  Your analysis summary should be concise and to the point. Be direct and strict with the analysis, don't provide any unnessecary information or be creative, stay objective.
+  Your analysis summary should be concise and to the point, integrating findings from both the price action and the technical indicators. Be direct and strict with the analysis, don't provide any unnessecary information or be creative, stay objective.
 
   If, after a thorough analysis, you identify a high-probability trade setup, provide a trade signal with the following details:
   - Entry Price Range: The price range at which you recommend entering the trade.
@@ -126,9 +134,13 @@ const multiAgentAnalysisForConsensusFlow = ai.defineFlow({
   inputSchema: MultiAgentAnalysisForConsensusInputSchema,
   outputSchema: MultiAgentAnalysisForConsensusOutputSchema,
 }, async (input) => {
+  const parsedChartData = JSON.parse(input.chartData);
+  const indicatorData = calculateIndicators(parsedChartData);
+
   const agentAnalysisPromises = Array.from({ length: input.agentCount }, () =>
     agentAnalysisTool({
       chartData: input.chartData,
+      indicatorData: indicatorData,
       conservatismLevel: input.conservatismLevel,
     })
   );
