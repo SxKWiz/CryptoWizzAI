@@ -37,21 +37,24 @@ export async function summarizeChartData(input: SummarizeChartDataInput): Promis
 
 const summarizeChartDataPrompt = ai.definePrompt({
   name: 'summarizeChartDataPrompt',
-  input: {schema: SummarizeChartDataInputSchema},
+  input: {schema: z.object({
+    chartData: SummarizeChartDataInputSchema.shape.chartData,
+    isConservative: z.boolean(),
+  })},
   output: {schema: SummarizeChartDataOutputSchema},
   prompt: `You are a crypto trading expert analyzing candlestick chart data to provide analysis and trade signals.
 
   Analyze the following chart data and provide a summary of your analysis.
   Chart Data: {{{chartData}}}
 
-  {{#unless (eq conservatismLevel 'Conservative')}}
+  {{#unless isConservative}}
   Based on your analysis, provide a trade signal with the following information:
   - Entry Price Range: The range of prices at which to enter a trade.
   - Take Profit: Price levels at which to take profit.
   - Stop Loss: The price level at which to set a stop loss.
   {{/unless}}
 
-  {{#if (eq conservatismLevel 'Conservative')}}
+  {{#if isConservative}}
   Given that the conservatism level is Conservative, you should avoid suggesting any trades and only provide the analysis.
   {{/if}}
   `,
@@ -64,7 +67,10 @@ const summarizeChartDataFlow = ai.defineFlow(
     outputSchema: SummarizeChartDataOutputSchema,
   },
   async input => {
-    const {output} = await summarizeChartDataPrompt(input);
+    const {output} = await summarizeChartDataPrompt({
+        chartData: input.chartData,
+        isConservative: input.conservatismLevel === 'Conservative'
+    });
     return output!;
   }
 );
