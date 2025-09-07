@@ -1,36 +1,32 @@
 "use client";
 
 import { createChart, ColorType, IChartApi, ISeriesApi, CandlestickData, Time } from 'lightweight-charts';
-import React, { useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
+import React, { useEffect, useRef, forwardRef, useImperativeHandle, useState } from 'react';
 
-// Sample data for demonstration
-const generateSampleData = (count: number): CandlestickData<Time>[] => {
-  const data: CandlestickData<Time>[] = [];
-  let time = new Date();
-  time.setHours(0, 0, 0, 0);
-  let price = 100;
-
-  for (let i = 0; i < count; i++) {
-    const open = price;
-    const close = open + (Math.random() - 0.5) * 10;
-    const high = Math.max(open, close) + Math.random() * 5;
-    const low = Math.min(open, close) - Math.random() * 5;
-
-    data.push({
-      time: time.getTime() / 1000 as Time,
-      open,
-      high,
-      low,
-      close,
-    });
+const fetchChartData = async (): Promise<CandlestickData<Time>[]> => {
+  try {
+    const response = await fetch('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=120');
+    if (!response.ok) {
+      throw new Error(`Failed to fetch data from Binance API: ${response.statusText}`);
+    }
+    const data = await response.json();
     
-    price = close;
-    time.setDate(time.getDate() + 1);
+    // Binance API returns an array of arrays. We need to format it for lightweight-charts.
+    // [0: open time, 1: open, 2: high, 3: low, 4: close, 5: volume, ...]
+    const formattedData: CandlestickData<Time>[] = data.map((d: any) => ({
+      time: (d[0] / 1000) as Time,
+      open: parseFloat(d[1]),
+      high: parseFloat(d[2]),
+      low: parseFloat(d[3]),
+      close: parseFloat(d[4]),
+    }));
+    return formattedData;
+  } catch (error) {
+    console.error("Error fetching chart data:", error);
+    // Return empty array on error to avoid crashing
+    return [];
   }
-  return data.sort((a,b) => (a.time as number) - (b.time as number));
 };
-
-const initialData = generateSampleData(120);
 
 export interface CryptoChartRef {
   getChartData: () => CandlestickData<Time>[];
@@ -40,14 +36,25 @@ const CryptoChart = forwardRef<CryptoChartRef, {}>((props, ref) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candlestickSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
-  const dataRef = useRef<CandlestickData<Time>[]>(initialData);
+  const [chartData, setChartData] = useState<CandlestickData<Time>[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useImperativeHandle(ref, () => ({
-    getChartData: () => dataRef.current
+    getChartData: () => chartData
   }));
 
   useEffect(() => {
-    if (!chartContainerRef.current) return;
+    const loadData = async () => {
+      setIsLoading(true);
+      const data = await fetchChartData();
+      setChartData(data);
+      setIsLoading(false);
+    };
+    loadData();
+  }, []);
+
+  useEffect(() => {
+    if (!chartContainerRef.current || chartData.length === 0) return;
 
     chartRef.current = createChart(chartContainerRef.current, {
       width: chartContainerRef.current.clientWidth,
@@ -77,7 +84,7 @@ const CryptoChart = forwardRef<CryptoChartRef, {}>((props, ref) => {
       wickUpColor: '#26a69a',
     });
 
-    candlestickSeriesRef.current.setData(dataRef.current);
+    candlestickSeriesRef.current.setData(chartData);
     chartRef.current.timeScale().fitContent();
 
     const handleResize = () => {
@@ -94,7 +101,23 @@ const CryptoChart = forwardRef<CryptoChartRef, {}>((props, ref) => {
         chartRef.current.remove();
       }
     };
-  }, []);
+  }, [chartData]);
+
+  if (isLoading) {
+    return (
+      <div className="w-full h-[400px] rounded-md bg-[#212121] flex items-center justify-center">
+        <p className="text-white">Loading Chart Data...</p>
+      </div>
+    );
+  }
+  
+  if (chartData.length === 0 && !isLoading) {
+    return (
+       <div className="w-full h-[400px] rounded-md bg-[#212121] flex items-center justify-center">
+        <p className="text-white">Could not load chart data. Please try again later.</p>
+      </div>
+    )
+  }
 
   return <div ref={chartContainerRef} className="w-full h-[400px] rounded-md overflow-hidden" />;
 });
