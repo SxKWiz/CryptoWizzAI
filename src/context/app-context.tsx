@@ -18,7 +18,15 @@ export interface ChartTheme {
     textColor: string;
 }
 
-const defaultChartTheme: ChartTheme = {
+const defaultLightChartTheme: ChartTheme = {
+    upColor: '#26a69a',
+    downColor: '#ef5350',
+    backgroundColor: '#ffffff',
+    gridColor: 'rgba(0, 0, 0, 0.1)',
+    textColor: 'rgba(0, 0, 0, 0.9)',
+};
+
+const defaultDarkChartTheme: ChartTheme = {
     upColor: '#26a69a',
     downColor: '#ef5350',
     backgroundColor: '#212121',
@@ -66,6 +74,11 @@ const AppContext = createContext<AppState | undefined>(undefined);
 
 const LOCAL_STORAGE_KEY = 'crypto-ai-charts';
 
+// Helper function to compare chart themes
+const themesAreEqual = (themeA: ChartTheme, themeB: ChartTheme) => {
+    return JSON.stringify(themeA) === JSON.stringify(themeB);
+};
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -73,7 +86,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [conservatism, setConservatismState] = useState<ConservatismLevel>('Moderate');
   const [history, setHistory] = useState<AnalysisResult[]>([]);
   const [theme, setThemeState] = useState<Theme>('system');
-  const [chartTheme, setChartThemeState] = useState<ChartTheme>(defaultChartTheme);
+  const [chartTheme, setChartThemeState] = useState<ChartTheme>(defaultDarkChartTheme);
   const [selectedPair, setSelectedPairState] = useState<string>('BTCUSDT');
   const [selectedTimeframe, setSelectedTimeframeState] = useState<Timeframe>('1d');
 
@@ -107,13 +120,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const savedState = localStorage.getItem(LOCAL_STORAGE_KEY);
       if (savedState) {
         const { conservatism, history, theme, chartTheme, selectedPair, selectedTimeframe } = JSON.parse(savedState);
+        const currentOsTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        
         if (conservatism) setConservatismState(conservatism);
         if (history) setHistory(history);
         if (theme) setThemeState(theme);
         if (chartTheme) setChartThemeState(chartTheme);
-        else setChartThemeState(defaultChartTheme);
+        else setChartThemeState(currentOsTheme === 'dark' ? defaultDarkChartTheme : defaultLightChartTheme);
         if (selectedPair) setSelectedPairState(selectedPair);
         if (selectedTimeframe) setSelectedTimeframeState(selectedTimeframe);
+      } else {
+        // First time load
+        const currentOsTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        setChartThemeState(currentOsTheme === 'dark' ? defaultDarkChartTheme : defaultLightChartTheme);
       }
     } catch (error) {
       console.error("Failed to load state from localStorage", error);
@@ -158,12 +177,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const unsubscribeSettings = onSnapshot(settingsDocRef, (docSnap) => {
         if (docSnap.exists()) {
           const data = docSnap.data();
+          const currentOsTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          const appTheme = data.theme || 'system';
+
           if (data.conservatism) setConservatismState(data.conservatism);
           if (data.theme) setThemeState(data.theme);
           if (data.chartTheme) setChartThemeState(data.chartTheme);
-          else setChartThemeState(defaultChartTheme);
+          else {
+              const effectiveTheme = appTheme === 'system' ? currentOsTheme : appTheme;
+              setChartThemeState(effectiveTheme === 'dark' ? defaultDarkChartTheme : defaultLightChartTheme);
+          }
           if (data.selectedPair) setSelectedPairState(data.selectedPair);
           if (data.selectedTimeframe) setSelectedTimeframeState(data.selectedTimeframe);
+        } else {
+             const currentOsTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            setChartThemeState(currentOsTheme === 'dark' ? defaultDarkChartTheme : defaultLightChartTheme);
         }
         setIsDataLoaded(true);
       });
@@ -195,6 +223,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setTheme = async (newTheme: Theme) => {
     setThemeState(newTheme);
+
+    // Sync chart theme if it's a default theme
+    const isDefaultDark = themesAreEqual(chartTheme, defaultDarkChartTheme);
+    const isDefaultLight = themesAreEqual(chartTheme, defaultLightChartTheme);
+    
+    if (isDefaultDark || isDefaultLight) {
+        let effectiveTheme = newTheme;
+        if (newTheme === 'system') {
+            effectiveTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        const newChartTheme = effectiveTheme === 'dark' ? defaultDarkChartTheme : defaultLightChartTheme;
+        setChartTheme(newChartTheme);
+    }
+
     if (user) {
       const userDocRef = doc(db, 'users', user.uid);
       await setDoc(userDocRef, { theme: newTheme }, { merge: true });
@@ -226,7 +268,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const resetChartTheme = () => {
-    setChartTheme(defaultChartTheme);
+    let effectiveTheme = theme;
+    if (theme === 'system') {
+        effectiveTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    const newChartTheme = effectiveTheme === 'dark' ? defaultDarkChartTheme : defaultLightChartTheme;
+    setChartTheme(newChartTheme);
   };
 
   const addToHistory = async (result: Omit<AnalysisResult, 'id' | 'timestamp'>) => {
