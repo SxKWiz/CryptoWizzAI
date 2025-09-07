@@ -115,7 +115,7 @@ const agentAnalysisPrompt = ai.definePrompt({
 
 Follow these steps in your analysis:
 1.  **Primary Trend Identification:** What is the overall market trend (e.g., bullish, bearish, sideways)?
-2.  **Support and Resistance Levels:** Identify key support and resistance zones.
+2.  **Support and Resistance Levels:** Identify key support and resistance zones. Use both horizontal price levels from the chart and insights from the Volume Profile data if provided. High Volume Nodes (HVNs) indicate strong support/resistance, while Low Volume Nodes (LVNs) suggest price could move quickly through them.
 3.  **Pattern and Indicator Analysis:** Analyze the provided chart patterns and technical indicators. How do the identified patterns (if any) influence the potential price action? What are the indicators suggesting?
 4.  **Risk Identification (Risk-First Mandate):** Before any other conclusion, identify potential risks. What are the bearish signals? What could make this trade fail? Is the RSI overbought or oversold? Is there a bearish/bullish divergence?
 5.  **Market Psychology / Second-Level Thinking:** What are other traders likely thinking? For example, if the RSI is overbought, how might this trigger automated sell orders or attract bearish traders? Is there a "bull trap" or "bear trap" scenario developing?
@@ -143,6 +143,10 @@ Recognized Patterns:
 {{else}}
     - No significant patterns were automatically identified.
 {{/if}}
+
+Volume Profile Data:
+{{!-- Volume profile data (e.g., High Volume Nodes, Low Volume Nodes, Point of Control) will be added here in a future update. --}}
+- No Volume Profile data provided for this analysis.
 
 Technical Indicators:
 - RSI (14): The last 5 values are {{rsiValues}}
