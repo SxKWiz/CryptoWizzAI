@@ -15,7 +15,7 @@ import {
   SidebarFooter,
   SidebarTrigger,
 } from '@/components/ui/sidebar';
-import { AppProvider, useApp } from '@/context/app-context';
+import { useApp } from '@/context/app-context';
 import { Home, History, Settings, BotMessageSquare, User, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
@@ -73,7 +73,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <AppProvider>
       <SidebarProvider>
         <div className="flex min-h-screen">
           <Sidebar>
@@ -118,7 +117,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </SidebarInset>
         </div>
       </SidebarProvider>
-    </AppProvider>
   );
 }
 

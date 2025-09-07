@@ -32,7 +32,7 @@ const timeframes: {value: Timeframe, label: string}[] = [
 
 export default function Home() {
   const chartRef = useRef<CryptoChartRef>(null);
-  const { conservatism, addToHistory } = useApp();
+  const { conservatism, chartTheme, addToHistory } = useApp();
   const { toast } = useToast();
 
   const [selectedPair, setSelectedPair] = useState('BTCUSDT');
@@ -134,7 +134,13 @@ export default function Home() {
           <CardDescription>Candlestick chart for {selectedPair}. Use the controls below to run AI analysis.</CardDescription>
         </CardHeader>
         <CardContent>
-          <CryptoChart ref={chartRef} symbol={selectedPair} timeframe={selectedTimeframe} key={`${selectedPair}-${selectedTimeframe}`} />
+          <CryptoChart 
+            ref={chartRef} 
+            symbol={selectedPair} 
+            timeframe={selectedTimeframe} 
+            chartTheme={chartTheme}
+            key={`${selectedPair}-${selectedTimeframe}-${JSON.stringify(chartTheme)}`} 
+          />
         </CardContent>
       </Card>
 

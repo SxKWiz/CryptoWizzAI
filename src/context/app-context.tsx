@@ -4,9 +4,27 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback } from 'react';
 import { auth, db } from '@/lib/firebase';
 import { User, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, getDoc, setDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, getDocs } from "firebase/firestore";
+import { doc, setDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, getDocs } from "firebase/firestore";
 
 type ConservatismLevel = 'Conservative' | 'Moderate' | 'Aggressive';
+type Theme = 'light' | 'dark' | 'system';
+
+export interface ChartTheme {
+    upColor: string;
+    downColor: string;
+    backgroundColor: string;
+    gridColor: string;
+    textColor: string;
+}
+
+const defaultChartTheme: ChartTheme = {
+    upColor: '#26a69a',
+    downColor: '#ef5350',
+    backgroundColor: '#212121',
+    gridColor: 'rgba(255, 255, 255, 0.1)',
+    textColor: 'rgba(255, 255, 255, 0.9)',
+};
+
 
 export interface AnalysisResult {
   id: string;
@@ -32,6 +50,11 @@ interface AppState {
   history: AnalysisResult[];
   addToHistory: (result: Omit<AnalysisResult, 'id' | 'timestamp'>) => void;
   clearHistory: () => void;
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
+  chartTheme: ChartTheme;
+  setChartTheme: (theme: ChartTheme) => void;
+  resetChartTheme: () => void;
 }
 
 const AppContext = createContext<AppState | undefined>(undefined);
@@ -41,8 +64,12 @@ const LOCAL_STORAGE_KEY = 'crypto-ai-charts';
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  
   const [conservatism, setConservatismState] = useState<ConservatismLevel>('Moderate');
   const [history, setHistory] = useState<AnalysisResult[]>([]);
+  const [theme, setThemeState] = useState<Theme>('system');
+  const [chartTheme, setChartThemeState] = useState<ChartTheme>(defaultChartTheme);
+
   const [isDataLoaded, setIsDataLoaded] = useState(false);
 
   // Auth Functions
@@ -72,9 +99,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const savedState = localStorage.getItem(LOCAL_STORAGE_KEY);
       if (savedState) {
-        const { conservatism, history } = JSON.parse(savedState);
+        const { conservatism, history, theme, chartTheme } = JSON.parse(savedState);
         if (conservatism) setConservatismState(conservatism);
         if (history) setHistory(history);
+        if (theme) setThemeState(theme);
+        if (chartTheme) setChartThemeState(chartTheme);
+        else setChartThemeState(defaultChartTheme);
       }
     } catch (error) {
       console.error("Failed to load state from localStorage", error);
@@ -86,13 +116,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const saveLocalData = useCallback(() => {
     if (isDataLoaded && !user) {
       try {
-        const stateToSave = JSON.stringify({ conservatism, history });
+        const stateToSave = JSON.stringify({ conservatism, history, theme, chartTheme });
         localStorage.setItem(LOCAL_STORAGE_KEY, stateToSave);
       } catch (error) {
         console.error("Failed to save state to localStorage", error);
       }
     }
-  }, [conservatism, history, isDataLoaded, user]);
+  }, [conservatism, history, isDataLoaded, user, theme, chartTheme]);
 
   useEffect(() => {
     saveLocalData();
@@ -104,9 +134,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setAuthLoading(false);
-      setIsDataLoaded(false); // Reset data loaded flag on user change
+      setIsDataLoaded(false); 
       if (!currentUser) {
-        // If user logs out, load local data
         loadLocalData();
       }
     });
@@ -116,19 +145,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Firestore data sync for logged-in users
   useEffect(() => {
     if (user && !isDataLoaded) {
-      // Sync settings
       const settingsDocRef = doc(db, 'users', user.uid);
       const unsubscribeSettings = onSnapshot(settingsDocRef, (docSnap) => {
         if (docSnap.exists()) {
           const data = docSnap.data();
-          if (data.conservatism) {
-            setConservatismState(data.conservatism);
-          }
+          if (data.conservatism) setConservatismState(data.conservatism);
+          if (data.theme) setThemeState(data.theme);
+          if (data.chartTheme) setChartThemeState(data.chartTheme);
+          else setChartThemeState(defaultChartTheme);
         }
         setIsDataLoaded(true);
       });
 
-      // Sync history
       const historyCollRef = collection(db, 'users', user.uid, 'history');
       const q = query(historyCollRef, orderBy('timestamp', 'desc'), limit(100));
       const unsubscribeHistory = onSnapshot(q, (querySnapshot) => {
@@ -152,6 +180,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const userDocRef = doc(db, 'users', user.uid);
       await setDoc(userDocRef, { conservatism: level }, { merge: true });
     }
+  };
+
+  const setTheme = async (newTheme: Theme) => {
+    setThemeState(newTheme);
+    if (user) {
+      const userDocRef = doc(db, 'users', user.uid);
+      await setDoc(userDocRef, { theme: newTheme }, { merge: true });
+    }
+  };
+
+  const setChartTheme = async (newChartTheme: ChartTheme) => {
+    setChartThemeState(newChartTheme);
+    if (user) {
+      const userDocRef = doc(db, 'users', user.uid);
+      await setDoc(userDocRef, { chartTheme: newChartTheme }, { merge: true });
+    }
+  };
+
+  const resetChartTheme = () => {
+    setChartTheme(defaultChartTheme);
   };
 
   const addToHistory = async (result: Omit<AnalysisResult, 'id' | 'timestamp'>) => {
@@ -181,7 +229,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AppContext.Provider value={{ user, authLoading, signInWithGoogle, signOutUser, signUpWithEmail, signInWithEmail, conservatism, setConservatism, history, addToHistory, clearHistory }}>
+    <AppContext.Provider value={{ 
+        user, 
+        authLoading, 
+        signInWithGoogle, 
+        signOutUser, 
+        signUpWithEmail, 
+        signInWithEmail, 
+        conservatism, 
+        setConservatism, 
+        history, 
+        addToHistory, 
+        clearHistory,
+        theme,
+        setTheme,
+        chartTheme,
+        setChartTheme,
+        resetChartTheme
+      }}>
       {children}
     </AppContext.Provider>
   );

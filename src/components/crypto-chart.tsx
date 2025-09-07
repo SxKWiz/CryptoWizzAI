@@ -2,6 +2,7 @@
 
 import { createChart, ColorType, IChartApi, ISeriesApi, CandlestickData, Time } from 'lightweight-charts';
 import React, { useEffect, useRef, forwardRef, useImperativeHandle, useState } from 'react';
+import { ChartTheme } from '@/context/app-context';
 
 export type Timeframe = '15m' | '1h' | '4h' | '1d' | '1w';
 
@@ -13,8 +14,6 @@ const fetchChartData = async (symbol: string, interval: Timeframe): Promise<Cand
     }
     const data = await response.json();
     
-    // Binance API returns an array of arrays. We need to format it for lightweight-charts.
-    // [0: open time, 1: open, 2: high, 3: low, 4: close, 5: volume, ...]
     const formattedData: CandlestickData<Time>[] = data.map((d: any) => ({
       time: (d[0] / 1000) as Time,
       open: parseFloat(d[1]),
@@ -25,7 +24,6 @@ const fetchChartData = async (symbol: string, interval: Timeframe): Promise<Cand
     return formattedData;
   } catch (error) {
     console.error("Error fetching chart data:", error);
-    // Return empty array on error to avoid crashing
     return [];
   }
 };
@@ -37,9 +35,10 @@ export interface CryptoChartRef {
 interface CryptoChartProps {
     symbol: string;
     timeframe: Timeframe;
+    chartTheme: ChartTheme;
 }
 
-const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ symbol, timeframe }, ref) => {
+const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ symbol, timeframe, chartTheme }, ref) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candlestickSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
@@ -62,7 +61,6 @@ const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ symbol, time
 
   useEffect(() => {
     if (!chartContainerRef.current || chartData.length === 0) {
-        // If chart exists, clear it before returning
         if (chartRef.current) {
             chartRef.current.remove();
             chartRef.current = null;
@@ -70,20 +68,38 @@ const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ symbol, time
         return;
     };
 
-    // If chart instance exists, just update data. Otherwise, create it.
     if(chartRef.current && candlestickSeriesRef.current) {
         candlestickSeriesRef.current.setData(chartData);
+        chartRef.current.applyOptions({
+           layout: {
+                background: { type: ColorType.Solid, color: chartTheme.backgroundColor },
+                textColor: chartTheme.textColor,
+            },
+            grid: {
+                vertLines: { color: chartTheme.gridColor },
+                horzLines: { color: chartTheme.gridColor },
+            },
+        });
+        candlestickSeriesRef.current.applyOptions({
+            upColor: chartTheme.upColor,
+            downColor: chartTheme.downColor,
+            borderDownColor: chartTheme.downColor,
+            borderUpColor: chartTheme.upColor,
+            wickDownColor: chartTheme.downColor,
+            wickUpColor: chartTheme.upColor,
+        });
+
     } else {
         chartRef.current = createChart(chartContainerRef.current, {
             width: chartContainerRef.current.clientWidth,
             height: 400,
             layout: {
-                background: { type: ColorType.Solid, color: '#212121' },
-                textColor: 'rgba(255, 255, 255, 0.9)',
+                background: { type: ColorType.Solid, color: chartTheme.backgroundColor },
+                textColor: chartTheme.textColor,
             },
             grid: {
-                vertLines: { color: 'rgba(255, 255, 255, 0.1)' },
-                horzLines: { color: 'rgba(255, 255, 255, 0.1)' },
+                vertLines: { color: chartTheme.gridColor },
+                horzLines: { color: chartTheme.gridColor },
             },
             timeScale: {
                 borderColor: 'rgba(255, 255, 255, 0.2)',
@@ -94,12 +110,12 @@ const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ symbol, time
         });
 
         candlestickSeriesRef.current = chartRef.current.addCandlestickSeries({
-            upColor: '#26a69a',
-            downColor: '#ef5350',
-            borderDownColor: '#ef5350',
-            borderUpColor: '#26a69a',
-            wickDownColor: '#ef5350',
-            wickUpColor: '#26a69a',
+            upColor: chartTheme.upColor,
+            downColor: chartTheme.downColor,
+            borderDownColor: chartTheme.downColor,
+            borderUpColor: chartTheme.upColor,
+            wickDownColor: chartTheme.downColor,
+            wickUpColor: chartTheme.upColor,
         });
 
         candlestickSeriesRef.current.setData(chartData);
@@ -122,20 +138,20 @@ const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ symbol, time
         chartRef.current = null;
       }
     };
-  }, [chartData]);
+  }, [chartData, chartTheme]);
 
   if (isLoading) {
     return (
-      <div className="w-full h-[400px] rounded-md bg-[#212121] flex items-center justify-center">
-        <p className="text-white">Loading Chart Data for {symbol}...</p>
+      <div className="w-full h-[400px] rounded-md bg-card flex items-center justify-center">
+        <p className="text-muted-foreground">Loading Chart Data for {symbol}...</p>
       </div>
     );
   }
   
   if (chartData.length === 0 && !isLoading) {
     return (
-       <div className="w-full h-[400px] rounded-md bg-[#212121] flex items-center justify-center">
-        <p className="text-white">Could not load chart data for {symbol}. Please try again later.</p>
+       <div className="w-full h-[400px] rounded-md bg-card flex items-center justify-center">
+        <p className="text-muted-foreground">Could not load chart data for {symbol}. Please try again later.</p>
       </div>
     )
   }
