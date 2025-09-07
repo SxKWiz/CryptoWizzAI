@@ -44,16 +44,16 @@ const summarizeChartDataPrompt = ai.definePrompt({
   Analyze the following chart data and provide a summary of your analysis.
   Chart Data: {{{chartData}}}
 
-  {% if conservatismLevel !== 'Conservative' %}
+  {{#if (ne conservatismLevel 'Conservative')}}
   Based on your analysis, provide a trade signal with the following information:
   - Entry Price Range: The range of prices at which to enter a trade.
   - Take Profit: Price levels at which to take profit.
   - Stop Loss: The price level at which to set a stop loss.
-  {% endif %}
+  {{/if}}
 
-  {% if conservatismLevel === 'Conservative' %}
+  {{#if (eq conservatismLevel 'Conservative')}}
   Given that the conservatism level is Conservative, you should avoid suggesting any trades and only provide the analysis.
-  {% endif %}
+  {{/if}}
   `,
 });
 
