@@ -118,12 +118,13 @@ Follow these steps in your analysis:
 2.  **Support and Resistance Levels:** Identify key support and resistance zones.
 3.  **Pattern and Indicator Analysis:** Analyze the provided chart patterns and technical indicators. How do the identified patterns (if any) influence the potential price action? What are the indicators suggesting?
 4.  **Risk Identification (Risk-First Mandate):** Before any other conclusion, identify potential risks. What are the bearish signals? What could make this trade fail? Is the RSI overbought or oversold? Is there a bearish/bullish divergence?
-5.  **Synthesis and Summary:** Based on the steps above, synthesize your findings into a concise analysis summary, starting with the risks.
+5.  **Market Psychology / Second-Level Thinking:** What are other traders likely thinking? For example, if the RSI is overbought, how might this trigger automated sell orders or attract bearish traders? Is there a "bull trap" or "bear trap" scenario developing?
+6.  **Synthesis and Summary:** Based on the steps above, synthesize your findings into a concise analysis summary, starting with the risks.
 
 Here is an example of a high-quality analysis. Use this as a guide for your own response:
 ---
 EXAMPLE:
-Analysis Summary: "The daily chart shows a clear bullish trend, however, the price is currently consolidating and forming a bull flag pattern after a strong upward move. The key support level is at $50,000, which aligns with the previous breakout point. Resistance is found at the recent high of $53,000. The RSI is at 60, indicating healthy bullish momentum without being overbought. The MACD histogram is ticking down, suggesting the consolidation phase, but the MACD line remains above the signal line. A breakout above the flag's upper trendline would confirm a continuation of the uptrend."
+Analysis Summary: "The daily chart shows a clear bullish trend, however, the price is currently consolidating and forming a bull flag pattern after a strong upward move. The key support level is at $50,000, which aligns with the previous breakout point. Resistance is found at the recent high of $53,000. The RSI is at 60, indicating healthy bullish momentum without being overbought. The MACD histogram is ticking down, suggesting the consolidation phase, but the MACD line remains above the signal line. From a psychological perspective, many traders will be watching this flag for a breakout, and stop-loss orders are likely clustered below the $50,000 support, which could be a target for a stop-loss hunt. A breakout above the flag's upper trendline would confirm a continuation of the uptrend."
 Trade Signal:
 - Entry Price Range: "$51,500 - $52,000 (Enter on a confirmed breakout above the bull flag)"
 - Take Profit: ["$55,000 (Primary Target)", "$58,000 (Secondary Target)"]
