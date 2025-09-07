@@ -5,6 +5,7 @@ import React, { createContext, useContext, useState, ReactNode, useEffect, useCa
 import { auth, db } from '@/lib/firebase';
 import { User, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, setDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, getDocs } from "firebase/firestore";
+import { Timeframe } from '@/components/crypto-chart';
 
 type ConservatismLevel = 'Conservative' | 'Moderate' | 'Aggressive';
 type Theme = 'light' | 'dark' | 'system';
@@ -55,6 +56,10 @@ interface AppState {
   chartTheme: ChartTheme;
   setChartTheme: (theme: ChartTheme) => void;
   resetChartTheme: () => void;
+  selectedPair: string;
+  setSelectedPair: (pair: string) => void;
+  selectedTimeframe: Timeframe;
+  setSelectedTimeframe: (timeframe: Timeframe) => void;
 }
 
 const AppContext = createContext<AppState | undefined>(undefined);
@@ -69,6 +74,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [history, setHistory] = useState<AnalysisResult[]>([]);
   const [theme, setThemeState] = useState<Theme>('system');
   const [chartTheme, setChartThemeState] = useState<ChartTheme>(defaultChartTheme);
+  const [selectedPair, setSelectedPairState] = useState<string>('BTCUSDT');
+  const [selectedTimeframe, setSelectedTimeframeState] = useState<Timeframe>('1d');
 
   const [isDataLoaded, setIsDataLoaded] = useState(false);
 
@@ -99,12 +106,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const savedState = localStorage.getItem(LOCAL_STORAGE_KEY);
       if (savedState) {
-        const { conservatism, history, theme, chartTheme } = JSON.parse(savedState);
+        const { conservatism, history, theme, chartTheme, selectedPair, selectedTimeframe } = JSON.parse(savedState);
         if (conservatism) setConservatismState(conservatism);
         if (history) setHistory(history);
         if (theme) setThemeState(theme);
         if (chartTheme) setChartThemeState(chartTheme);
         else setChartThemeState(defaultChartTheme);
+        if (selectedPair) setSelectedPairState(selectedPair);
+        if (selectedTimeframe) setSelectedTimeframeState(selectedTimeframe);
       }
     } catch (error) {
       console.error("Failed to load state from localStorage", error);
@@ -116,13 +125,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const saveLocalData = useCallback(() => {
     if (isDataLoaded && !user) {
       try {
-        const stateToSave = JSON.stringify({ conservatism, history, theme, chartTheme });
+        const stateToSave = JSON.stringify({ conservatism, history, theme, chartTheme, selectedPair, selectedTimeframe });
         localStorage.setItem(LOCAL_STORAGE_KEY, stateToSave);
       } catch (error) {
         console.error("Failed to save state to localStorage", error);
       }
     }
-  }, [conservatism, history, isDataLoaded, user, theme, chartTheme]);
+  }, [conservatism, history, isDataLoaded, user, theme, chartTheme, selectedPair, selectedTimeframe]);
 
   useEffect(() => {
     saveLocalData();
@@ -153,6 +162,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (data.theme) setThemeState(data.theme);
           if (data.chartTheme) setChartThemeState(data.chartTheme);
           else setChartThemeState(defaultChartTheme);
+          if (data.selectedPair) setSelectedPairState(data.selectedPair);
+          if (data.selectedTimeframe) setSelectedTimeframeState(data.selectedTimeframe);
         }
         setIsDataLoaded(true);
       });
@@ -195,6 +206,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (user) {
       const userDocRef = doc(db, 'users', user.uid);
       await setDoc(userDocRef, { chartTheme: newChartTheme }, { merge: true });
+    }
+  };
+  
+  const setSelectedPair = async (pair: string) => {
+    setSelectedPairState(pair);
+    if (user) {
+      const userDocRef = doc(db, 'users', user.uid);
+      await setDoc(userDocRef, { selectedPair: pair }, { merge: true });
+    }
+  };
+  
+  const setSelectedTimeframe = async (timeframe: Timeframe) => {
+    setSelectedTimeframeState(timeframe);
+    if (user) {
+      const userDocRef = doc(db, 'users', user.uid);
+      await setDoc(userDocRef, { selectedTimeframe: timeframe }, { merge: true });
     }
   };
 
@@ -245,7 +272,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setTheme,
         chartTheme,
         setChartTheme,
-        resetChartTheme
+        resetChartTheme,
+        selectedPair,
+        setSelectedPair,
+        selectedTimeframe,
+        setSelectedTimeframe
       }}>
       {children}
     </AppContext.Provider>

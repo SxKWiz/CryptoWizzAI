@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useRef, useState } from 'react';
@@ -32,11 +33,9 @@ const timeframes: {value: Timeframe, label: string}[] = [
 
 export default function Home() {
   const chartRef = useRef<CryptoChartRef>(null);
-  const { conservatism, chartTheme, addToHistory } = useApp();
+  const { conservatism, chartTheme, addToHistory, selectedPair, setSelectedPair, selectedTimeframe, setSelectedTimeframe } = useApp();
   const { toast } = useToast();
 
-  const [selectedPair, setSelectedPair] = useState('BTCUSDT');
-  const [selectedTimeframe, setSelectedTimeframe] = useState<Timeframe>('1d');
   const [mode, setMode] = useState<AnalysisMode>('single');
   const [agentCount, setAgentCount] = useState(3);
   const [isLoading, setIsLoading] = useState(false);
