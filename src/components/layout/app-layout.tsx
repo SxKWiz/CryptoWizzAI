@@ -128,8 +128,12 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!authLoading && !user && pathname !== '/auth') {
+    if (authLoading) return; // Don't do anything while loading
+    
+    if (!user && pathname !== '/auth') {
       router.replace('/auth');
+    } else if (user && pathname === '/auth') {
+      router.replace('/');
     }
   }, [user, authLoading, router, pathname]);
 
@@ -141,12 +145,8 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!user && pathname !== '/auth') {
-    return null; // or a loading spinner, since we're redirecting
-  }
-  
-  if(user && pathname === '/auth') {
-    router.replace('/');
+  // If we are redirecting, don't render children
+  if ((!user && pathname !== '/auth') || (user && pathname === '/auth')) {
     return null;
   }
 
