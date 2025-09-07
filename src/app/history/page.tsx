@@ -1,8 +1,7 @@
 "use client";
 
 import { useApp, AnalysisResult } from '@/context/app-context';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Trash2, History as HistoryIcon } from 'lucide-react';
@@ -18,6 +17,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { Separator } from '@/components/ui/separator';
 
 export default function HistoryPage() {
   const { history, clearHistory } = useApp();
@@ -90,41 +90,35 @@ export default function HistoryPage() {
             </CardContent>
         </Card>
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <Accordion type="single" collapsible className="w-full">
-              {history.map((item) => (
-                <AccordionItem value={item.id} key={item.id} className="px-6">
-                  <AccordionTrigger>
-                    <div className="flex items-center gap-4 text-left flex-1">
-                      <div className="flex-grow">
-                        <div className="flex items-center gap-2">
-                          <Badge variant={item.mode === 'Multi-Agent' ? 'default' : 'secondary'}>{item.mode}</Badge>
-                          <span className="text-sm text-muted-foreground">
+        <div className="space-y-6">
+          {history.map((item) => (
+            <Card key={item.id}>
+              <CardHeader>
+                <div className="flex items-start justify-between gap-4">
+                    <div>
+                        <CardTitle className="text-lg">{item.mode} Analysis</CardTitle>
+                        <CardDescription>
                             {new Date(item.timestamp).toLocaleString()}
-                          </span>
-                        </div>
-                        <p className="font-medium mt-1 truncate">{item.analysis.split('\n')[0]}</p>
-                      </div>
+                        </CardDescription>
                     </div>
-                  </AccordionTrigger>
-                  <AccordionContent>
-                    <div className="grid md:grid-cols-2 gap-6 pt-2 pb-4">
-                        <div>
-                            <h3 className="font-semibold mb-2">Analysis Summary</h3>
-                            <p className="text-sm text-muted-foreground whitespace-pre-wrap">{item.analysis}</p>
-                        </div>
-                        <div>
-                            <h3 className="font-semibold mb-2">Trade Signal</h3>
-                            {renderSignal(item.signal)}
-                        </div>
+                    <Badge variant={item.mode === 'Multi-Agent' ? 'default' : 'secondary'}>{item.mode}</Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid md:grid-cols-2 gap-6">
+                    <div>
+                        <h3 className="font-semibold mb-2">Analysis Summary</h3>
+                        <p className="text-sm text-muted-foreground whitespace-pre-wrap">{item.analysis}</p>
                     </div>
-                  </AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
-          </CardContent>
-        </Card>
+                    <div>
+                        <h3 className="font-semibold mb-2">Trade Signal</h3>
+                        {renderSignal(item.signal)}
+                    </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       )}
     </div>
   );
