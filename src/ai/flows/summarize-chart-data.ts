@@ -40,8 +40,14 @@ const summarizeChartDataPrompt = ai.definePrompt({
   name: 'summarizeChartDataPrompt',
   input: {schema: z.object({
     chartData: SummarizeChartDataInputSchema.shape.chartData,
-    indicatorData: z.custom<IndicatorData>(),
     isConservative: z.boolean(),
+    rsiValues: z.string(),
+    macdLines: z.string(),
+    signalLines: z.string(),
+    histograms: z.string(),
+    bollingerUpper: z.string(),
+    bollingerMiddle: z.string(),
+    bollingerLower: z.string(),
   })},
   output: {schema: SummarizeChartDataOutputSchema},
   prompt: `You are a crypto trading expert analyzing candlestick chart data and technical indicators to provide analysis and trade signals.
@@ -51,9 +57,9 @@ const summarizeChartDataPrompt = ai.definePrompt({
   Chart Data: {{{chartData}}}
   
   Technical Indicators:
-  - RSI (14): {{indicatorData.rsi.slice(-5).join(', ')}}
-  - MACD: The last 5 MACD lines are {{indicatorData.macd.macd.slice(-5).join(', ')}}, signals are {{indicatorData.macd.signal.slice(-5).join(', ')}}, and histograms are {{indicatorData.macd.histogram.slice(-5).join(', ')}}
-  - Bollinger Bands: The last 5 upper bands are {{indicatorData.bollingerBands.upper.slice(-5).join(', ')}}, middle bands are {{indicatorData.bollingerBands.middle.slice(-5).join(', ')}}, and lower bands are {{indicatorData.bollingerBands.lower.slice(-5).join(', ')}}
+  - RSI (14): {{rsiValues}}
+  - MACD: The last 5 MACD lines are {{macdLines}}, signals are {{signalLines}}, and histograms are {{histograms}}
+  - Bollinger Bands: The last 5 upper bands are {{bollingerUpper}}, middle bands are {{bollingerMiddle}}, and lower bands are {{bollingerLower}}
 
   {{#unless isConservative}}
   Based on your comprehensive analysis, provide a trade signal with the following information:
@@ -80,8 +86,14 @@ const summarizeChartDataFlow = ai.defineFlow(
 
     const {output} = await summarizeChartDataPrompt({
         chartData: input.chartData,
-        indicatorData,
-        isConservative: input.conservatismLevel === 'Conservative'
+        isConservative: input.conservatismLevel === 'Conservative',
+        rsiValues: indicatorData.rsi.slice(-5).join(', '),
+        macdLines: indicatorData.macd.macd.slice(-5).join(', '),
+        signalLines: indicatorData.macd.signal.slice(-5).join(', '),
+        histograms: indicatorData.macd.histogram.slice(-5).join(', '),
+        bollingerUpper: indicatorData.bollingerBands.upper.slice(-5).join(', '),
+        bollingerMiddle: indicatorData.bollingerBands.middle.slice(-5).join(', '),
+        bollingerLower: indicatorData.bollingerBands.lower.slice(-5).join(', '),
     });
     return output!;
   }
