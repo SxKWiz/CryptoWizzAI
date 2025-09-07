@@ -1,6 +1,10 @@
+
 "use client";
 
-import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback } from 'react';
+import { auth, db } from '@/lib/firebase';
+import { User, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
+import { doc, getDoc, setDoc, onSnapshot, collection, query, orderBy, limit, writeBatch } from "firebase/firestore";
 
 type ConservatismLevel = 'Conservative' | 'Moderate' | 'Aggressive';
 
@@ -17,6 +21,10 @@ export interface AnalysisResult {
 }
 
 interface AppState {
+  user: User | null;
+  authLoading: boolean;
+  signInWithGoogle: () => Promise<void>;
+  signOutUser: () => Promise<void>;
   conservatism: ConservatismLevel;
   setConservatism: (level: ConservatismLevel) => void;
   history: AnalysisResult[];
@@ -29,26 +37,49 @@ const AppContext = createContext<AppState | undefined>(undefined);
 const LOCAL_STORAGE_KEY = 'crypto-ai-charts';
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [conservatism, setConservatism] = useState<ConservatismLevel>('Moderate');
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [conservatism, setConservatismState] = useState<ConservatismLevel>('Moderate');
   const [history, setHistory] = useState<AnalysisResult[]>([]);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [isDataLoaded, setIsDataLoaded] = useState(false);
 
-  useEffect(() => {
+  // Auth Functions
+  const signInWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (error) {
+      console.error("Error signing in with Google: ", error);
+    }
+  };
+
+  const signOutUser = async () => {
+    try {
+      await signOut(auth);
+    } catch (error) {
+      console.error("Error signing out: ", error);
+    }
+  };
+
+
+  // Load data from local storage for anonymous users
+  const loadLocalData = useCallback(() => {
     try {
       const savedState = localStorage.getItem(LOCAL_STORAGE_KEY);
       if (savedState) {
         const { conservatism, history } = JSON.parse(savedState);
-        if (conservatism) setConservatism(conservatism);
+        if (conservatism) setConservatismState(conservatism);
         if (history) setHistory(history);
       }
     } catch (error) {
       console.error("Failed to load state from localStorage", error);
     }
-    setIsLoaded(true);
+    setIsDataLoaded(true);
   }, []);
 
-  useEffect(() => {
-    if (isLoaded) {
+  // Save data to local storage for anonymous users
+  const saveLocalData = useCallback(() => {
+    if (isDataLoaded && !user) {
       try {
         const stateToSave = JSON.stringify({ conservatism, history });
         localStorage.setItem(LOCAL_STORAGE_KEY, stateToSave);
@@ -56,23 +87,97 @@ export function AppProvider({ children }: { children: ReactNode }) {
         console.error("Failed to save state to localStorage", error);
       }
     }
-  }, [conservatism, history, isLoaded]);
+  }, [conservatism, history, isDataLoaded, user]);
 
-  const addToHistory = (result: Omit<AnalysisResult, 'id' | 'timestamp'>) => {
-    const newResult: AnalysisResult = {
-      ...result,
-      id: new Date().toISOString() + Math.random(),
-      timestamp: Date.now(),
-    };
-    setHistory(prev => [newResult, ...prev]);
+  useEffect(() => {
+    saveLocalData();
+  }, [saveLocalData]);
+
+
+  // Auth state listener
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setAuthLoading(false);
+      setIsDataLoaded(false); // Reset data loaded flag on user change
+      if (!currentUser) {
+        // If user logs out, load local data
+        loadLocalData();
+      }
+    });
+    return () => unsubscribe();
+  }, [loadLocalData]);
+  
+  // Firestore data sync for logged-in users
+  useEffect(() => {
+    if (user && !isDataLoaded) {
+      // Sync settings
+      const settingsDocRef = doc(db, 'users', user.uid);
+      const unsubscribeSettings = onSnapshot(settingsDocRef, (docSnap) => {
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          if (data.conservatism) {
+            setConservatismState(data.conservatism);
+          }
+        }
+        setIsDataLoaded(true);
+      });
+
+      // Sync history
+      const historyCollRef = collection(db, 'users', user.uid, 'history');
+      const q = query(historyCollRef, orderBy('timestamp', 'desc'), limit(100));
+      const unsubscribeHistory = onSnapshot(q, (querySnapshot) => {
+        const newHistory: AnalysisResult[] = [];
+        querySnapshot.forEach((doc) => {
+          newHistory.push({ id: doc.id, ...doc.data() } as AnalysisResult);
+        });
+        setHistory(newHistory);
+      });
+
+      return () => {
+        unsubscribeSettings();
+        unsubscribeHistory();
+      };
+    }
+  }, [user, isDataLoaded]);
+
+  const setConservatism = async (level: ConservatismLevel) => {
+    setConservatismState(level);
+    if (user) {
+      const userDocRef = doc(db, 'users', user.uid);
+      await setDoc(userDocRef, { conservatism: level }, { merge: true });
+    }
   };
 
-  const clearHistory = () => {
+  const addToHistory = async (result: Omit<AnalysisResult, 'id' | 'timestamp'>) => {
+    const id = new Date().toISOString() + Math.random();
+    const timestamp = Date.now();
+    const newResult: AnalysisResult = { ...result, id, timestamp };
+    
+    setHistory(prev => [newResult, ...prev]);
+
+    if (user) {
+      const historyDocRef = doc(db, 'users', user.uid, 'history', id);
+      await setDoc(historyDocRef, { ...result, timestamp });
+    }
+  };
+
+  const clearHistory = async () => {
     setHistory([]);
+    if (user) {
+      const historyCollRef = collection(db, 'users', user.uid, 'history');
+      const snapshot = await getDoc(collection(db, 'users', user.uid, 'history'));
+      const batch = writeBatch(db);
+      const querySnapshot = await getDocs(historyCollRef);
+      querySnapshot.forEach((doc) => {
+          batch.delete(doc.ref);
+      });
+      await batch.commit();
+    }
   };
 
   return (
-    <AppContext.Provider value={{ conservatism, setConservatism, history, addToHistory, clearHistory }}>
+    <AppContext.Provider value={{ user, authLoading, signInWithGoogle, signOutUser, conservatism, setConservatism, history, addToHistory, clearHistory }}>
       {children}
     </AppContext.Provider>
   );
