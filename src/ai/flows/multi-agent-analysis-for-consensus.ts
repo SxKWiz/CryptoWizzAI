@@ -89,7 +89,14 @@ const supervisorPrompt = ai.definePrompt({
 
   Here are the analyses from the agents:
   {{#each agentAnalyses}}
-  Agent {{@index}}: {{{this}}}
+  Agent {{@index}}:
+  Analysis: {{this.analysisSummary}}
+  {{#if this.tradeSignal}}
+  Trade Signal:
+  - Entry: {{this.tradeSignal.entryPriceRange}}
+  - Take Profit: {{#each this.tradeSignal.takeProfit}}{{this}}, {{/each}}
+  - Stop Loss: {{this.tradeSignal.stopLoss}}
+  {{/if}}
   {{/each}}
 
   Consider the conservatism level when generating the trade signal. If the conservatism level is Conservative, you should only generate a trade signal if you are extremely confident in the analysis. Otherwise, do not generate a trade signal.
