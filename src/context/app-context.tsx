@@ -238,7 +238,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     if (user) {
       const historyDocRef = doc(db, 'users', user.uid, 'history', id);
-      await setDoc(historyDocRef, { ...result, timestamp });
+      const dataToSave: any = { ...result, timestamp };
+      if (dataToSave.signal === undefined) {
+        delete dataToSave.signal;
+      }
+      await setDoc(historyDocRef, dataToSave);
     }
   };
 
