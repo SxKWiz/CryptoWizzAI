@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from 'react';
-import { Bot, BrainCircuit, Loader2, Sparkles, BotMessageSquare } from 'lucide-react';
+import { Bot, BrainCircuit, Loader2, Sparkles, BotMessageSquare, Users } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,11 +13,13 @@ import CryptoChart, { CryptoChartRef, Timeframe } from '@/components/crypto-char
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 type AnalysisMode = 'single' | 'multi';
 
 // Combined type for analysis results
-type AnalysisResult = (SummarizeChartDataOutput & { consensusAnalysis?: never, consensusTradeSignal?: never }) | (MultiAgentAnalysisForConsensusOutput & { analysisSummary?: never, tradeSignal?: never });
+type AnalysisResult = (SummarizeChartDataOutput & { consensusAnalysis?: never, consensusTradeSignal?: never, agentAnalyses?: never }) | (MultiAgentAnalysisForConsensusOutput & { analysisSummary?: never, tradeSignal?: never });
 
 const tradingPairs = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT'];
 const timeframes: {value: Timeframe, label: string}[] = [
@@ -36,6 +38,7 @@ export default function Home() {
   const [selectedPair, setSelectedPair] = useState('BTCUSDT');
   const [selectedTimeframe, setSelectedTimeframe] = useState<Timeframe>('1d');
   const [mode, setMode] = useState<AnalysisMode>('single');
+  const [agentCount, setAgentCount] = useState(3);
   const [isLoading, setIsLoading] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
 
@@ -68,6 +71,7 @@ export default function Home() {
         const result = await multiAgentAnalysisForConsensus({
           chartData: chartDataString,
           conservatismLevel: conservatism,
+          agentCount: agentCount,
         });
         setAnalysisResult(result);
         addToHistory({
@@ -140,7 +144,7 @@ export default function Home() {
             <CardTitle>Analysis Control</CardTitle>
             <CardDescription>Select pair, timeframe, mode, and run the AI.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-6">
             <div className="space-y-2">
                 <Label htmlFor="trading-pair">Trading Pair</Label>
                 <Select value={selectedPair} onValueChange={setSelectedPair}>
@@ -173,6 +177,26 @@ export default function Home() {
                 <TabsTrigger value="multi"><BrainCircuit className="mr-2 h-4 w-4" />Multi-Agent</TabsTrigger>
               </TabsList>
             </Tabs>
+
+            {mode === 'multi' && (
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <Label htmlFor="agent-count">Number of Agents</Label>
+                   <div className="flex items-center gap-2">
+                    <Users className="h-4 w-4 text-muted-foreground" />
+                    <span className="font-bold">{agentCount}</span>
+                  </div>
+                </div>
+                <Slider 
+                  id="agent-count"
+                  min={2} 
+                  max={5} 
+                  step={1} 
+                  value={[agentCount]} 
+                  onValueChange={(value) => setAgentCount(value[0])}
+                />
+              </div>
+            )}
             
             <Button onClick={handleAnalysis} disabled={isLoading} className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
               {isLoading ? (
@@ -201,12 +225,42 @@ export default function Home() {
                 </CardContent>
             </Card>
           )}
-
+          
           {analysisResult && !isLoading && (
             <>
+              {analysisResult.agentAnalyses && analysisResult.agentAnalyses.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Individual Agent Analyses</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Accordion type="single" collapsible className="w-full">
+                      {analysisResult.agentAnalyses.map((agentAnalysis, index) => (
+                        <AccordionItem value={`agent-${index}`} key={index}>
+                          <AccordionTrigger>Agent {index + 1} Analysis</AccordionTrigger>
+                          <AccordionContent>
+                             <div className="grid md:grid-cols-2 gap-6 pt-2 pb-4">
+                                <div>
+                                    <h3 className="font-semibold mb-2">Analysis Summary</h3>
+                                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{agentAnalysis.analysisSummary}</p>
+                                </div>
+                                <div>
+                                    <h3 className="font-semibold mb-2">Trade Signal</h3>
+                                    {renderSignal(agentAnalysis.tradeSignal)}
+                                </div>
+                            </div>
+                          </AccordionContent>
+                        </AccordionItem>
+                      ))}
+                    </Accordion>
+                  </CardContent>
+                </Card>
+              )}
               <Card>
                 <CardHeader>
-                  <CardTitle>AI Analysis Summary</CardTitle>
+                  <CardTitle>
+                    {mode === 'multi' ? 'Consensus Analysis Summary' : 'AI Analysis Summary'}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground whitespace-pre-wrap">{analysisSummary}</p>
@@ -214,7 +268,9 @@ export default function Home() {
               </Card>
               <Card>
                 <CardHeader>
-                  <CardTitle>Trade Signal</CardTitle>
+                  <CardTitle>
+                     {mode === 'multi' ? 'Consensus Trade Signal' : 'Trade Signal'}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
                   {renderSignal(tradeSignal)}
