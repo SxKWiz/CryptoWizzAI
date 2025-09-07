@@ -2,7 +2,7 @@
 "use client";
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   SidebarProvider,
   Sidebar,
@@ -20,7 +20,8 @@ import { Home, History, Settings, BotMessageSquare, User, LogOut } from 'lucide-
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
-import { SignIn } from '../auth/sign-in';
+import { useEffect } from 'react';
+
 
 function UserProfile() {
   const { user, signOutUser, authLoading } = useApp();
@@ -40,7 +41,7 @@ function UserProfile() {
           <div className="flex items-center gap-3">
              <Avatar className="h-8 w-8">
               <AvatarImage src={user.photoURL || undefined} alt={user.displayName || 'User'} />
-              <AvatarFallback>{user.displayName ? user.displayName.charAt(0) : <User />}</AvatarFallback>
+              <AvatarFallback>{user.displayName ? user.displayName.charAt(0).toUpperCase() : <User />}</AvatarFallback>
             </Avatar>
             <div className="text-left hidden group-data-[state=expanded]:block">
               <p className="text-sm font-medium truncate">{user.displayName || 'Anonymous'}</p>
@@ -123,6 +124,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, authLoading } = useApp();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!authLoading && !user && pathname !== '/auth') {
+      router.replace('/auth');
+    }
+  }, [user, authLoading, router, pathname]);
 
   if (authLoading) {
     return (
@@ -132,8 +141,13 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!user) {
-    return <SignIn />;
+  if (!user && pathname !== '/auth') {
+    return null; // or a loading spinner, since we're redirecting
+  }
+  
+  if(user && pathname === '/auth') {
+    router.replace('/');
+    return null;
   }
 
   return <>{children}</>;

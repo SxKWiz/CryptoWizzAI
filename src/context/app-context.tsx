@@ -3,8 +3,8 @@
 
 import React, { createContext, useContext, useState, ReactNode, useEffect, useCallback } from 'react';
 import { auth, db } from '@/lib/firebase';
-import { User, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
-import { doc, getDoc, setDoc, onSnapshot, collection, query, orderBy, limit, writeBatch } from "firebase/firestore";
+import { User, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { doc, getDoc, setDoc, onSnapshot, collection, query, orderBy, limit, writeBatch, getDocs } from "firebase/firestore";
 
 type ConservatismLevel = 'Conservative' | 'Moderate' | 'Aggressive';
 
@@ -25,6 +25,8 @@ interface AppState {
   authLoading: boolean;
   signInWithGoogle: () => Promise<void>;
   signOutUser: () => Promise<void>;
+  signUpWithEmail: (email: string, password: string) => Promise<void>;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
   conservatism: ConservatismLevel;
   setConservatism: (level: ConservatismLevel) => void;
   history: AnalysisResult[];
@@ -46,19 +48,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Auth Functions
   const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    try {
-      await signInWithPopup(auth, provider);
-    } catch (error) {
-      console.error("Error signing in with Google: ", error);
-    }
+    await signInWithPopup(auth, provider);
+  };
+  
+  const signUpWithEmail = async (email: string, password: string) => {
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    await updateProfile(userCredential.user, {
+        displayName: email.split('@')[0],
+    });
+  };
+
+  const signInWithEmail = async (email: string, password: string) => {
+    await signInWithEmailAndPassword(auth, email, password);
   };
 
   const signOutUser = async () => {
-    try {
-      await signOut(auth);
-    } catch (error) {
-      console.error("Error signing out: ", error);
-    }
+    await signOut(auth);
   };
 
 
@@ -166,9 +171,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setHistory([]);
     if (user) {
       const historyCollRef = collection(db, 'users', user.uid, 'history');
-      const snapshot = await getDoc(collection(db, 'users', user.uid, 'history'));
-      const batch = writeBatch(db);
       const querySnapshot = await getDocs(historyCollRef);
+      const batch = writeBatch(db);
       querySnapshot.forEach((doc) => {
           batch.delete(doc.ref);
       });
@@ -177,7 +181,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AppContext.Provider value={{ user, authLoading, signInWithGoogle, signOutUser, conservatism, setConservatism, history, addToHistory, clearHistory }}>
+    <AppContext.Provider value={{ user, authLoading, signInWithGoogle, signOutUser, signUpWithEmail, signInWithEmail, conservatism, setConservatism, history, addToHistory, clearHistory }}>
       {children}
     </AppContext.Provider>
   );
